@@ -5,20 +5,43 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.orm import Session
-from backend.database import engine, Base, get_db
+from backend.database import engine, Base, get_db, SessionLocal
 from backend.routes import appointments, patients, doctors, auth
 from backend import models
 
-# Initialize database tables on startup safely
+# Initialize database tables and seed initial demo data if empty
 try:
     Base.metadata.create_all(bind=engine)
     print("✅ Database tables initialized successfully.")
+    
+    db_seed = SessionLocal()
+    try:
+        # Seed default admin if no users exist
+        if db_seed.query(models.User).count() == 0:
+            admin_user = models.User(username="admin", password="password123", role="admin")
+            db_seed.add(admin_user)
+            db_seed.commit()
+            print("👤 Seeded initial admin account: username='admin', password='password123'")
+
+        # Seed initial doctors so portal works out-of-the-box
+        if db_seed.query(models.Doctor).count() == 0:
+            db_seed.add_all([
+                models.Doctor(name="Dr. Sarah Johnson", specialization="Cardiology"),
+                models.Doctor(name="Dr. Ramesh Kumar", specialization="Neurology"),
+                models.Doctor(name="Dr. Emily Chen", specialization="Pediatrics"),
+            ])
+            db_seed.commit()
+            print("🩺 Seeded initial doctor profiles")
+    except Exception as seed_err:
+        print(f"Note on initial seed: {seed_err}")
+    finally:
+        db_seed.close()
 except Exception as e:
-    print(f"⚠️ Warning: Database tables could not be initialized at startup: {e}")
+    print(f"⚠️ Warning: Database initialization: {e}")
 
 app = FastAPI(title="MediCore Hospital Management API")
 
-# Enable CORS
+# Enable CORS for all origins
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -49,7 +72,7 @@ async def get_stats(db: Session = Depends(get_db)):
         appointments_count = db.query(models.Appointment).count()
         return {"doctors": doctors_count, "appointments": appointments_count}
     except Exception as e:
-        return {"doctors": 0, "appointments": 0, "warning": "Database not reachable", "detail": str(e)}
+        return {"doctors": 0, "appointments": 0, "warning": "Database error", "detail": str(e)}
 
 # Serve frontend static build in production
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
