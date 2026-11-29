@@ -2,7 +2,8 @@ import os
 from fastapi import FastAPI, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.orm import Session
 from backend.database import engine, Base, get_db
 from backend.routes import appointments, patients, doctors, auth
@@ -17,7 +18,7 @@ except Exception as e:
 
 app = FastAPI(title="MediCore Hospital Management API")
 
-# Enable CORS so the frontend can interact with the API
+# Enable CORS
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -26,7 +27,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Register routers under both direct paths and /api prefix for compatibility
+# Register routers under both direct paths and /api prefix
 for prefix in ["", "/api"]:
     app.include_router(appointments.router, prefix=f"{prefix}/appointments", tags=["Appointments"])
     app.include_router(patients.router, prefix=f"{prefix}/patients", tags=["Patients"])
@@ -50,7 +51,7 @@ async def get_stats(db: Session = Depends(get_db)):
     except Exception as e:
         return {"doctors": 0, "appointments": 0, "warning": "Database not reachable", "detail": str(e)}
 
-# Serve frontend static build in production/Docker
+# Serve frontend static build in production
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONTEND_DIST = os.path.join(BASE_DIR, "frontend_dist")
 if not os.path.exists(FRONTEND_DIST):
@@ -67,14 +68,15 @@ if os.path.exists(FRONTEND_DIST):
     async def serve_index():
         return FileResponse(os.path.join(FRONTEND_DIST, "index.html"))
 
-    @app.exception_handler(404)
-    async def not_found_handler(request: Request, exc):
-        path = request.url.path
-        if not path.startswith(("/api", "/appointments", "/patients", "/doctors", "/auth", "/stats", "/health")):
-            index_path = os.path.join(FRONTEND_DIST, "index.html")
-            if os.path.exists(index_path):
-                return FileResponse(index_path)
-        return FileResponse(os.path.join(FRONTEND_DIST, "index.html")) if os.path.exists(os.path.join(FRONTEND_DIST, "index.html")) else {"detail": "Not Found"}
+    @app.exception_handler(StarletteHTTPException)
+    async def custom_404_handler(request: Request, exc: StarletteHTTPException):
+        if exc.status_code == 404:
+            path = request.url.path
+            if not path.startswith(("/api", "/appointments", "/patients", "/doctors", "/auth", "/stats", "/health")):
+                index_path = os.path.join(FRONTEND_DIST, "index.html")
+                if os.path.exists(index_path):
+                    return FileResponse(index_path)
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
 else:
     @app.get("/")
     async def root():
