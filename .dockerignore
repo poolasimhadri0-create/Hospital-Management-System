@@ -1,0 +1,12 @@
+.git
+.gitignore
+.dockerignore
+.vscode
+backend/venv
+backend/__pycache__
+backend/**/__pycache__
+frontend/node_modules
+frontend/dist
+.env
+.env.local
+TODO.md

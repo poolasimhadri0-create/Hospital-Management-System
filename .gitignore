@@ -4,17 +4,27 @@ __pycache__/
 *$py.class
 .venv/
 venv/
+backend/venv/
 env/
 
 # Node / React
 node_modules/
+frontend/node_modules/
 dist/
+frontend/dist/
 .DS_Store
+
+# Elastic Beanstalk
+.elasticbeanstalk/
 
 # Databases
 *.db
 *.sqlite3
 
-# Security
+# Security & environment
 .env
 .env.local
+
+# IDE
+.vscode/
+.idea/

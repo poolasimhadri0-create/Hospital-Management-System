@@ -1,0 +1,35 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.11
+      nodejs: 20
+    commands:
+      - echo "Installing and verifying build tools..."
+      - node --version
+      - python --version
+  pre_build:
+    commands:
+      - echo "Checking Docker availability..."
+      - docker --version
+  build:
+    commands:
+      - echo "Building full-stack Docker container on `date`..."
+      - docker build -t hospital-management-system:latest .
+  post_build:
+    commands:
+      - echo "Build completed successfully on `date`"
+      - echo "Packaging application artifacts for Elastic Beanstalk..."
+
+artifacts:
+  files:
+    - 'Dockerfile'
+    - 'Dockerrun.aws.json'
+    - 'buildspec.yml'
+    - 'docker-compose.yml'
+    - '.dockerignore'
+    - 'backend/**/*'
+    - 'frontend/**/*'
+    - '.ebextensions/**/*'
+  discard-paths: no
