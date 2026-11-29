@@ -11,26 +11,30 @@ function ThreeDAnimation() {
   useEffect(() => {
     if (!containerRef.current) return;
 
-    // Scene setup
-    const scene = new THREE.Scene();
-    sceneRef.current = scene;
-    scene.background = new THREE.Color(0xf0f9ff);
-    scene.fog = new THREE.Fog(0xf0f9ff, 100, 1000);
+    let animationId;
+    let renderer;
 
-    // Camera setup
-    const width = containerRef.current.clientWidth;
-    const height = containerRef.current.clientHeight;
-    const camera = new THREE.PerspectiveCamera(75, width / height, 0.1, 1000);
-    camera.position.z = 50;
-    cameraRef.current = camera;
+    try {
+      // Scene setup
+      const scene = new THREE.Scene();
+      sceneRef.current = scene;
+      scene.background = new THREE.Color(0xf0f9ff);
+      scene.fog = new THREE.Fog(0xf0f9ff, 100, 1000);
 
-    // Renderer setup
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(width, height);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    containerRef.current.appendChild(renderer.domElement);
-    rendererRef.current = renderer;
+      // Camera setup
+      const width = containerRef.current.clientWidth || 300;
+      const height = containerRef.current.clientHeight || 200;
+      const camera = new THREE.PerspectiveCamera(75, width / (height || 1), 0.1, 1000);
+      camera.position.z = 50;
+      cameraRef.current = camera;
+
+      // Renderer setup
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      containerRef.current.appendChild(renderer.domElement);
+      rendererRef.current = renderer;
 
     // Lighting
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
@@ -168,17 +172,20 @@ function ThreeDAnimation() {
       renderer.render(scene, camera);
     };
 
-    animate();
+      animate();
 
-    // Cleanup
-    return () => {
-      window.removeEventListener('resize', handleResize);
-      cancelAnimationFrame(animationId);
-      if (containerRef.current && renderer.domElement.parentNode === containerRef.current) {
-        containerRef.current.removeChild(renderer.domElement);
-      }
-      renderer.dispose();
-    };
+      // Cleanup
+      return () => {
+        window.removeEventListener('resize', handleResize);
+        if (animationId) cancelAnimationFrame(animationId);
+        if (renderer && containerRef.current && renderer.domElement && renderer.domElement.parentNode === containerRef.current) {
+          containerRef.current.removeChild(renderer.domElement);
+        }
+        if (renderer) renderer.dispose();
+      };
+    } catch (e) {
+      console.warn("WebGL not supported or initialization failed on this device:", e);
+    }
   }, []);
 
   return (
